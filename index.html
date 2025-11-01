@@ -23,29 +23,276 @@
             display: block;
             width: 100vw;
             height: 100vh;
+            opacity: 0;
+            transition: opacity 1s ease-in;
         }
 
-        .ui-overlay {
+        #canvas.loaded {
+            opacity: 1;
+        }
+
+        /* Loading Screen */
+        .loading-screen {
             position: fixed;
-            top: 20px;
-            left: 20px;
-            color: rgba(255, 255, 255, 0.9);
-            z-index: 100;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: radial-gradient(circle at center, #1a202c 0%, #0a0a10 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            opacity: 1;
+            transition: opacity 0.8s ease-out;
+        }
+
+        .loading-screen.hidden {
+            opacity: 0;
             pointer-events: none;
         }
 
+        .loading-content {
+            text-align: center;
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .loading-content h1 {
+            font-size: 3rem;
+            font-weight: 300;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .loading-content p {
+            font-size: 1rem;
+            font-weight: 300;
+            opacity: 0.7;
+            margin-bottom: 40px;
+        }
+
+        .loading-bar {
+            width: 300px;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .loading-progress {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            border-radius: 10px;
+            width: 0%;
+            transition: width 0.3s ease;
+            box-shadow: 0 0 10px rgba(102, 126, 234, 0.5);
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        /* UI Overlay */
+        .ui-overlay {
+            position: fixed;
+            top: 30px;
+            left: 30px;
+            color: rgba(255, 255, 255, 0.9);
+            z-index: 100;
+            pointer-events: none;
+            opacity: 0;
+            transform: translateY(-20px);
+            transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .ui-overlay.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
         .ui-overlay h1 {
-            font-size: 2rem;
-            margin-bottom: 10px;
-            font-weight: 400; /* Slightly bolder for headlines */
+            font-size: 2.5rem;
+            margin-bottom: 15px;
+            font-weight: 300;
+            background: linear-gradient(135deg, #fff 0%, #a8b8ff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
         }
 
         .ui-overlay p {
+            font-size: 0.95rem;
+            line-height: 1.6;
+            max-width: 450px;
+            opacity: 0.8;
+            font-weight: 300;
+            margin-bottom: 20px;
+        }
+
+        .instructions {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+            max-width: 450px;
+        }
+
+        .instruction-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
             font-size: 0.9rem;
-            line-height: 1.5;
-            max-width: 400px;
-            opacity: 0.75;
-            font-weight: 300; /* Lighter for body text */
+            opacity: 0.9;
+        }
+
+        .instruction-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .instruction-icon {
+            width: 24px;
+            height: 24px;
+            margin-right: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            font-size: 0.8rem;
+        }
+
+        /* Controls Panel */
+        .controls-panel {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: rgba(10, 10, 16, 0.8);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 20px;
+            z-index: 100;
+            pointer-events: all;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1) 0.3s;
+            cursor: default;
+        }
+
+        .controls-panel.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .controls-header {
+            font-size: 1rem;
+            font-weight: 400;
+            color: rgba(255, 255, 255, 0.9);
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        .control-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .control-label {
+            font-size: 0.85rem;
+            color: rgba(255, 255, 255, 0.7);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .control-button {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: rgba(255, 255, 255, 0.9);
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-family: 'Inter', sans-serif;
+            transition: all 0.3s ease;
+            width: 100%;
+            text-align: center;
+        }
+
+        .control-button:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.3);
+            transform: translateY(-1px);
+        }
+
+        .control-button:active {
+            transform: translateY(0);
+        }
+
+        .toggle-button {
+            width: 50px;
+            height: 26px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 13px;
+            position: relative;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .toggle-button.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .toggle-button::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            top: 3px;
+            left: 3px;
+            transition: transform 0.3s ease;
+        }
+
+        .toggle-button.active::after {
+            transform: translateX(24px);
+        }
+
+        .fps-counter {
+            position: fixed;
+            top: 30px;
+            right: 30px;
+            background: rgba(10, 10, 16, 0.6);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 10px 15px;
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 0.85rem;
+            font-family: 'Courier New', monospace;
+            z-index: 100;
+            display: none;
+            pointer-events: none;
+        }
+
+        .fps-counter.visible {
+            display: block;
         }
 
         .cursor-indicator {
@@ -57,23 +304,132 @@
             pointer-events: none;
             z-index: 1000;
             transform: translate(-50%, -50%);
-            transition: all 0.1s ease;
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
         .cursor-indicator.pulling {
-            background: radial-gradient(circle, rgba(100, 200, 255, 0.8) 0%, rgba(100, 200, 255, 0.2) 70%, transparent 100%);
-            transform: translate(-50%, -50%) scale(1.5);
+            background: radial-gradient(circle, rgba(100, 200, 255, 0.9) 0%, rgba(100, 200, 255, 0.3) 70%, transparent 100%);
+            transform: translate(-50%, -50%) scale(1.8);
+            box-shadow: 0 0 20px rgba(100, 200, 255, 0.5);
+        }
+
+        /* Mobile Styles */
+        @media (max-width: 768px) {
+            body {
+                cursor: default;
+            }
+
+            .cursor-indicator {
+                display: none;
+            }
+
+            .ui-overlay {
+                top: 20px;
+                left: 20px;
+                right: 20px;
+            }
+
+            .ui-overlay h1 {
+                font-size: 1.8rem;
+            }
+
+            .ui-overlay p {
+                font-size: 0.85rem;
+            }
+
+            .instructions {
+                padding: 15px;
+            }
+
+            .controls-panel {
+                bottom: 20px;
+                right: 20px;
+                left: 20px;
+                max-width: none;
+            }
+        }
+
+        /* Accessibility */
+        @media (prefers-reduced-motion: reduce) {
+            * {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
         }
     </style>
 </head>
 <body>
+    <!-- Loading Screen -->
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loading-content">
+            <h1>LightWeave</h1>
+            <p>Initializing physics engine...</p>
+            <div class="loading-bar">
+                <div class="loading-progress" id="loadingProgress"></div>
+            </div>
+        </div>
+    </div>
+
     <canvas id="canvas"></canvas>
-    
+
     <div class="cursor-indicator" id="cursorIndicator"></div>
-    
-    <div class="ui-overlay">
+
+    <!-- Enhanced UI Overlay -->
+    <div class="ui-overlay" id="uiOverlay">
         <h1>LightWeave</h1>
-        <p>LightWeave is a captivating interactive canvas that responds to your cursor in real time. Simply open `index.html` in your browser and move your mouse around. Watch how the particles come alive in response.</p>
+        <p>Experience a mesmerizing physics-based particle system that responds to your every move. Watch as thousands of particles dance and flow around your cursor.</p>
+
+        <div class="instructions">
+            <div class="instruction-item">
+                <div class="instruction-icon">🖱️</div>
+                <span>Move your cursor to push particles away</span>
+            </div>
+            <div class="instruction-item">
+                <div class="instruction-icon">👆</div>
+                <span>Click and hold to pull particles towards you</span>
+            </div>
+            <div class="instruction-item">
+                <div class="instruction-icon">⌨️</div>
+                <span>Press <strong>F</strong> for fullscreen, <strong>R</strong> to reset, <strong>I</strong> to toggle instructions</span>
+            </div>
+            <div class="instruction-item">
+                <div class="instruction-icon">⚙️</div>
+                <span>Use controls panel to customize your experience</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- FPS Counter -->
+    <div class="fps-counter" id="fpsCounter">FPS: 60</div>
+
+    <!-- Controls Panel -->
+    <div class="controls-panel" id="controlsPanel">
+        <div class="controls-header">
+            <span>Controls</span>
+        </div>
+
+        <div class="control-group">
+            <div class="control-label">
+                <span>Show FPS</span>
+                <div class="toggle-button" id="fpsToggle"></div>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-label">
+                <span>Show Instructions</span>
+                <div class="toggle-button active" id="instructionsToggle"></div>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <button class="control-button" id="resetButton">Reset Particles</button>
+        </div>
+
+        <div class="control-group">
+            <button class="control-button" id="fullscreenButton">Toggle Fullscreen</button>
+        </div>
     </div>
 
     <!-- Three.js and Cannon.js -->
@@ -81,7 +437,7 @@
     <script src="https://unpkg.com/cannon@0.6.2/build/cannon.min.js"></script>
     <!-- Required for RGBELoader -->
     <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/RGBELoader.js"></script>
-    
+
     <!-- Main application script -->
     <script src="aether-flow.js"></script>
 </body>

@@ -10,19 +10,74 @@ class AetherFlow {
         this.fluidShader = null;
         this.particleSystem = null;
         this.cursorIndicator = null;
-        
+
+        // UI Elements
+        this.loadingScreen = null;
+        this.loadingProgress = null;
+        this.uiOverlay = null;
+        this.controlsPanel = null;
+        this.fpsCounter = null;
+
+        // Settings
+        this.settings = {
+            showFPS: false,
+            showInstructions: true
+        };
+
+        // FPS tracking
+        this.fps = 60;
+        this.frameCount = 0;
+        this.lastTime = performance.now();
+
         this.init();
     }
 
     init() {
+        this.setupUI();
         this.setupThreeJS();
         this.setupPhysics();
         this.setupShaders();
         this.setupEventListeners();
+        this.setupControls();
         this.animate();
     }
 
+    setupUI() {
+        // Get UI elements
+        this.loadingScreen = document.getElementById('loadingScreen');
+        this.loadingProgress = document.getElementById('loadingProgress');
+        this.uiOverlay = document.getElementById('uiOverlay');
+        this.controlsPanel = document.getElementById('controlsPanel');
+        this.fpsCounter = document.getElementById('fpsCounter');
+
+        // Show initial loading
+        this.updateLoadingProgress(0, 'Initializing...');
+    }
+
+    updateLoadingProgress(percent, message) {
+        if (this.loadingProgress) {
+            this.loadingProgress.style.width = percent + '%';
+        }
+        if (message && this.loadingScreen) {
+            const messageElement = this.loadingScreen.querySelector('p');
+            if (messageElement) {
+                messageElement.textContent = message;
+            }
+        }
+    }
+
+    hideLoadingScreen() {
+        setTimeout(() => {
+            this.loadingScreen.classList.add('hidden');
+            document.getElementById('canvas').classList.add('loaded');
+            this.uiOverlay.classList.add('visible');
+            this.controlsPanel.classList.add('visible');
+        }, 500);
+    }
+
     setupThreeJS() {
+        this.updateLoadingProgress(10, 'Setting up scene...');
+
         // Scene setup
         this.scene = new THREE.Scene();
         this.scene.fog = new THREE.Fog(0x0a0a0a, 50, 200);
@@ -30,6 +85,8 @@ class AetherFlow {
         // Camera setup
         this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
         this.camera.position.z = 50;
+
+        this.updateLoadingProgress(20, 'Initializing renderer...');
 
         // Renderer setup
         this.renderer = new THREE.WebGLRenderer({
@@ -42,17 +99,28 @@ class AetherFlow {
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
+        this.updateLoadingProgress(30, 'Loading environment map...');
+
         // Load environment map for reflections/refractions on orbs from CDN
         const rgbeLoader = new THREE.RGBELoader();
         rgbeLoader.load('https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/venice_sunset_1k.hdr', (texture) => {
+            this.updateLoadingProgress(60, 'Creating physics objects...');
+
             texture.mapping = THREE.EquirectangularReflectionMapping;
             this.scene.environment = texture;
             this.scene.environment.needsUpdate = true; // Ensure environment map is updated
-            
+
             // CRITICAL: Create orbs and particles *after* environment map is loaded
             this.createOrbs();
+            this.updateLoadingProgress(80, 'Creating particle system...');
             this.createParticleSystem();
+            this.updateLoadingProgress(100, 'Ready!');
+
+            // Hide loading screen
+            this.hideLoadingScreen();
         });
+
+        this.updateLoadingProgress(40, 'Setting up lights...');
 
         // Add lights to the scene
         const ambientLight = new THREE.AmbientLight(0x808080, 2); // Increased intensity and slightly brighter ambient light
@@ -332,33 +400,41 @@ class AetherFlow {
     setupEventListeners() {
         // Mouse movement
         document.addEventListener('mousemove', (event) => {
-            this.mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
-            this.mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
-            
+            this.updateMousePosition(event.clientX, event.clientY);
+
             // Update cursor indicator
             this.cursorIndicator.style.left = event.clientX + 'px';
             this.cursorIndicator.style.top = event.clientY + 'px';
-            
-            // Calculate mouse velocity for shader
-            const mouseVelocity = new THREE.Vector2(
-                this.mouse.x - (this.fluidShader.uniforms.mouse.value.x),
-                this.mouse.y - (this.fluidShader.uniforms.mouse.value.y)
-            );
-            this.fluidShader.uniforms.mouseVelocity.value.copy(mouseVelocity);
-            this.fluidShader.uniforms.mouse.value.set(this.mouse.x, this.mouse.y);
         });
 
         // Mouse click
         document.addEventListener('mousedown', () => {
-            this.mouse.isPressed = true;
-            this.cursorIndicator.classList.add('pulling');
-            this.fluidShader.uniforms.mousePressed.value = true;
+            this.setMousePressed(true);
         });
 
         document.addEventListener('mouseup', () => {
-            this.mouse.isPressed = false;
-            this.cursorIndicator.classList.remove('pulling');
-            this.fluidShader.uniforms.mousePressed.value = false;
+            this.setMousePressed(false);
+        });
+
+        // Touch events for mobile
+        document.addEventListener('touchstart', (event) => {
+            if (event.touches.length > 0) {
+                const touch = event.touches[0];
+                this.updateMousePosition(touch.clientX, touch.clientY);
+                this.setMousePressed(true);
+            }
+        });
+
+        document.addEventListener('touchmove', (event) => {
+            if (event.touches.length > 0) {
+                const touch = event.touches[0];
+                this.updateMousePosition(touch.clientX, touch.clientY);
+            }
+            event.preventDefault();
+        }, { passive: false });
+
+        document.addEventListener('touchend', () => {
+            this.setMousePressed(false);
         });
 
         // Window resize
@@ -367,6 +443,114 @@ class AetherFlow {
             this.camera.updateProjectionMatrix();
             this.renderer.setSize(window.innerWidth, window.innerHeight);
         });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'f' || event.key === 'F') {
+                this.toggleFullscreen();
+            } else if (event.key === 'r' || event.key === 'R') {
+                this.resetParticles();
+            } else if (event.key === 'i' || event.key === 'I') {
+                this.toggleInstructions();
+            }
+        });
+    }
+
+    updateMousePosition(x, y) {
+        this.mouse.x = (x / window.innerWidth) * 2 - 1;
+        this.mouse.y = -(y / window.innerHeight) * 2 + 1;
+
+        // Calculate mouse velocity for shader
+        const mouseVelocity = new THREE.Vector2(
+            this.mouse.x - (this.fluidShader.uniforms.mouse.value.x),
+            this.mouse.y - (this.fluidShader.uniforms.mouse.value.y)
+        );
+        this.fluidShader.uniforms.mouseVelocity.value.copy(mouseVelocity);
+        this.fluidShader.uniforms.mouse.value.set(this.mouse.x, this.mouse.y);
+    }
+
+    setMousePressed(pressed) {
+        this.mouse.isPressed = pressed;
+        if (pressed) {
+            this.cursorIndicator.classList.add('pulling');
+        } else {
+            this.cursorIndicator.classList.remove('pulling');
+        }
+        this.fluidShader.uniforms.mousePressed.value = pressed;
+    }
+
+    setupControls() {
+        // FPS Toggle
+        const fpsToggle = document.getElementById('fpsToggle');
+        fpsToggle.addEventListener('click', () => {
+            this.toggleFPS();
+        });
+
+        // Instructions Toggle
+        const instructionsToggle = document.getElementById('instructionsToggle');
+        instructionsToggle.addEventListener('click', () => {
+            this.toggleInstructions();
+        });
+
+        // Reset Button
+        const resetButton = document.getElementById('resetButton');
+        resetButton.addEventListener('click', () => {
+            this.resetParticles();
+        });
+
+        // Fullscreen Button
+        const fullscreenButton = document.getElementById('fullscreenButton');
+        fullscreenButton.addEventListener('click', () => {
+            this.toggleFullscreen();
+        });
+    }
+
+    toggleFPS() {
+        this.settings.showFPS = !this.settings.showFPS;
+        const fpsToggle = document.getElementById('fpsToggle');
+
+        if (this.settings.showFPS) {
+            fpsToggle.classList.add('active');
+            this.fpsCounter.classList.add('visible');
+        } else {
+            fpsToggle.classList.remove('active');
+            this.fpsCounter.classList.remove('visible');
+        }
+    }
+
+    toggleInstructions() {
+        this.settings.showInstructions = !this.settings.showInstructions;
+        const instructionsToggle = document.getElementById('instructionsToggle');
+        const instructions = document.querySelector('.instructions');
+
+        if (this.settings.showInstructions) {
+            instructionsToggle.classList.add('active');
+            instructions.style.display = 'block';
+        } else {
+            instructionsToggle.classList.remove('active');
+            instructions.style.display = 'none';
+        }
+    }
+
+    resetParticles() {
+        // Remove existing particles
+        this.particles.forEach(particle => {
+            this.scene.remove(particle.sprite);
+        });
+        this.particles = [];
+
+        // Recreate particle system
+        this.createParticleSystem();
+    }
+
+    toggleFullscreen() {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen();
+        } else {
+            if (document.exitFullscreen) {
+                document.exitFullscreen();
+            }
+        }
     }
 
     updatePhysics() {
@@ -484,23 +668,42 @@ class AetherFlow {
 
     animate() {
         requestAnimationFrame(() => this.animate());
-        
+
         const time = Date.now() * 0.001;
-        
+
+        // Update FPS
+        this.updateFPS();
+
         // Update shader time
         this.fluidShader.uniforms.time.value = time;
-        
+
         // Update physics
         this.updatePhysics();
-        
+
         // Apply cursor forces
         this.applyCursorForces();
-        
+
         // Update particles
         this.updateParticles();
-        
+
         // Render
         this.renderer.render(this.scene, this.camera);
+    }
+
+    updateFPS() {
+        this.frameCount++;
+        const currentTime = performance.now();
+        const elapsed = currentTime - this.lastTime;
+
+        if (elapsed >= 1000) {
+            this.fps = Math.round((this.frameCount * 1000) / elapsed);
+            this.frameCount = 0;
+            this.lastTime = currentTime;
+
+            if (this.settings.showFPS && this.fpsCounter) {
+                this.fpsCounter.textContent = `FPS: ${this.fps}`;
+            }
+        }
     }
 }
 
